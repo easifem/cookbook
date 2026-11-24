@@ -8,3 +8,7 @@ __pycache__/
 *.msh
 *.vtkhdf
 fort.10
+CMakeLists.txt
+.DS_Store
+demo/static-diffusion-1/fort.10
+demo/static-diffusion-1/CMakeLists.txt

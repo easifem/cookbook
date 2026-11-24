@@ -1,5 +1,5 @@
 [domain]
-filename = "./mesh/square_4x4.h5"
+filename = "./mesh/square_11x11.h5"
 totalMedium = 1
 
 [sol]
@@ -24,7 +24,7 @@ baseInterpolation = "Lagrange"
 brokenSpace = false
 ipType = "Equidistance"
 basisType = "Monomial"
-order = 1
+order = 3
 
 # numberical integration properties are given below
 scaleForQuadOrder = 2
@@ -37,3 +37,64 @@ isHomogeneous = true
 # used for numerical integration
 quadratureType = "GaussLegendre"
 # used for numerical integration
+
+[[sol.dirichletBC]]
+name = "left"
+idof = 1
+nodalValueType = "Constant"
+value = 0.0
+[sol.dirichletBC.boundary]
+isSelectionByMeshID = true
+[sol.dirichletBC.boundary.meshID]
+line = [4]
+
+[[sol.dirichletBC]]
+name = "right"
+idof = 1
+nodalValueType = "Constant"
+value = 0.0
+[sol.dirichletBC.boundary]
+isSelectionByMeshID = true
+[sol.dirichletBC.boundary.meshID]
+line = [2]
+
+[[sol.dirichletBC]]
+name = "bottom"
+idof = 1
+nodalValueType = "Constant"
+value = 0.0
+[sol.dirichletBC.boundary]
+isSelectionByMeshID = true
+[sol.dirichletBC.boundary.meshID]
+line = [1]
+
+[[sol.dirichletBC]]
+name = "top"
+idof = 1
+nodalValueType = "Constant"
+value = 0.0
+[sol.dirichletBC.boundary]
+isSelectionByMeshID = true
+[sol.dirichletBC.boundary.meshID]
+line = [3]
+
+[bodySource]
+name = "bodySource"
+returnType = "Scalar"
+argType = "Constant"
+numArgs = 4
+value = 2.0
+
+[linSolver]
+solverName = "CG"
+engine = "NATIVE_SERIAL"
+convergenceIn = "SOL"
+convergenceType = "RELATIVE"
+maxIter = -1
+relativeToRHS = true
+atol = 1.0e-10
+rtol = 1.0e-10
+showConvergence = false
+
+[linSolver.precondition]
+option = "NO"

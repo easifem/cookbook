@@ -1,41 +1,6 @@
 !> author: Vikas Sharma, Ph. D.
-! date: 2026-11-20
-! summary: Day-02: of DGM
-!
-! Day-01: Create mesh in mesh
-!
-! Day-02: of DGM
-!
-! [x] Read mesh
-! [x] Create scalar field
-!
-! Day-03: of DGM
-!
-! [ ] Create diffusion matrix
-!
-! USE BaseType, ONLY: math => TypeMathOpt
-! !! TypeMathOpt is in BaseType, but we renamed as math
-! USE ExceptionHandler_Class, ONLY: e
-! !! e is just for checking error, nothing to do with
-! !! calculation
-! USE FEDOF_Class, ONLY: FEDOF_
-! !! FEDOF is a class for finite element degrees of freedom.
-! !! This is a very important concept in FEM
-! USE FEDomain_Class, ONLY: FEDomain_
-! !! FEDomain contains information of mesh and domain.
-! !! What is the different between a mesh and a domain.
-! !! Simple answer: Domain contains mesh of 1D, 2D, 3D objects.
-! USE GlobalData, ONLY: I4B
-! !! I4B is 4 byte integer.
-! USE GlobalData, ONLY: LGT
-! USE ScalarField_Class, ONLY: ScalarField_
-! !! ScalarField is field of scalar variable. it contains
-! !! unknowns of scalar field on mesh or domain.
-! USE AbstractMesh_Class, ONLY: AbstractMesh_
-! USE Display_Method, ONLY: Display
-! ! USE Display_Method, ONLY: BlankLines
-! USE Display_Method, ONLY: ToString
-
+! date: 2026-11-25
+! summary: Static diffusion demo
 PROGRAM main
 USE AbstractFE_Class, ONLY: AbstractFE_
 USE AbstractMesh_Class, ONLY: AbstractMesh_
@@ -43,115 +8,83 @@ USE BaseType, ONLY: math => TypeMathOpt
 USE BaseType, ONLY: ElemShapeData_
 USE BaseType, ONLY: QuadraturePoint_
 USE BaseType, ONLY: TypeDOFOpt
+USE BaseType, ONLY: TypeFileOpt
+USE BoundingBox_Method, ONLY: Reallocate
+USE BoundingBox_Method, ONLY: Reallocate
+USE BoundingBox_Method, ONLY: Reallocate
+USE BoundingBox_Method, ONLY: Reallocate
+USE BoundingBox_Method, ONLY: Reallocate
 USE BoundingBox_Method, ONLY: Reallocate
 USE DiffusionMatrix_Method, ONLY: DiffusionMatrix_
 USE DiffusionMatrix_Method, ONLY: DiffusionMatrix_
 USE Display_Method, ONLY: Display
-USE Display_Method, ONLY: ToString
-USE Display_Method, ONLY: BlankLines
-USE ElemShapeData_Method, ONLY: ElemShapeDataDisplay => Display
 USE ExceptionHandler_Class, ONLY: e
 USE FEDOF_Class, ONLY: FEDOF_
 USE FEDomain_Class, ONLY: FEDomain_
+USE FEVariable_NodalVariableMethod, ONLY: NodalVariable
 USE FieldOpt_Class, ONLY: TypeFieldOpt
+USE GlobalData, ONLY: INT8
 USE GlobalData, ONLY: I4B
 USE GlobalData, ONLY: LGT
 USE GlobalData, ONLY: DFP
+USE LinSolver_Class, ONLY: LinSolver_
 USE MatrixField_Class, ONLY: MatrixField_
-USE QuadraturePoint_Method, ONLY: QuadraturePointDisplay => Display
-USE QuadraturePoint_Method, ONLY: QuadraturePoint
 USE ReallocateUtility, ONLY: Reallocate
 USE ScalarField_Class, ONLY: ScalarField_
+USE String_Class, ONLY: String
+USE UserFunction_Class, ONLY: UserFunction_
+USE VtkHDF5File_Class, ONLY: VtkHDF5File_
 IMPLICIT NONE
 
 CHARACTER(*), PARAMETER :: tomlFileName = "config.toml"
-!! This is a TOML file, please read on internet about toml file.
 TYPE(FEDomain_) :: dom
-!! dom is a variable of type FEDomain. our domain will be inside dom.
-!! domain has mesh of cell, line, and points.
-!! mesh of points is useless.
 CLASS(AbstractMesh_), POINTER :: cellMesh, boundaryMesh
-!! mesh pointer
 CLASS(AbstractFE_), POINTER :: feptr, geofeptr
-!! AbstractFE
 TYPE(FEDOF_), TARGET :: fedof, geofedof
-!! fedof and geofedof are finite element degrees of freedom for solution and
-!! geometry.
 TYPE(ScalarField_) :: sol, rhs, u0
-!! sol is solution of the problem
-!! rhs is the right hand side of Ax=b,
-!! u0 is same as sol
 INTEGER(I4B) :: nsd, iel, xij_nrow, xij_ncol, maxGeoCon, maxFeCon, &
-                elemDiffMat_nrow, elemDiffMat_ncol, fecon_size
-!! number of spatial dimension, 1D, 2D, 3D
+                elemDiffMat_nrow, elemDiffMat_ncol, fecon_size, &
+                totalDBCIndx, nPoints, nCells, points_nrow, points_ncol, &
+                con_tsize, offsets_tsize, types_tsize, rawBuf_tsize, &
+                vtkValue_tsize
 LOGICAL(LGT) :: isok
 TYPE(ElemShapeData_) :: elemsd, geoelemsd
 TYPE(QuadraturePoint_) :: quad
-REAL(DFP), ALLOCATABLE :: xij(:, :), elemDiffMat(:, :)
 TYPE(MatrixField_) :: tanmat
-INTEGER(I4B), ALLOCATABLE :: fecon(:)
+TYPE(UserFunction_)  :: bodySource
+TYPE(LinSolver_) :: linSolver
+TYPE(String) :: filename
+TYPE(VtkHDF5File_) :: vtk
+REAL(DFP), ALLOCATABLE :: points(:, :), refElemCoord(:, :), xij(:, :), &
+                          elemCoord(:, :), elemDiffMat(:, :), rawBuf(:), &
+                          vtkValue(:), nodalValue(:)
+INTEGER(I4B), ALLOCATABLE :: connectivity(:), offsets(:), vtkindx(:), &
+                             fecon(:), dbcIndx(:)
+INTEGER(INT8), ALLOCATABLE :: types(:)
 
-!! Do you want so much message from the library
 CALL e%SetQuietMode(math%yes)
-
-!! Import domain from mesh file in hdf5 format.
 CALL dom%ImportFromToml(filename=tomlFileName, tomlName="domain")
 
-!! Display information
-! CALL BlankLines()
-! CALL dom%DisplayDomainInfo(msg="domain: ")
-! CALL dom%Display(msg="domain: ")
-
-!! Get number of spatial dimension
 nsd = dom%GetNSD()
 
-!! get pointer to mesh of cells
 cellMesh => dom%GetMeshPointer(dim=nsd)
-! CALL BlankLines(nol=2)
-! CALL cellMesh%DisplayMeshInfo(msg="cellMesh: ")
-! CALL cellMesh%Display(msg="cellMesh: ")
-
-!! get pointer to mesh of boundary
 boundaryMesh => dom%GetMeshPointer(dim=nsd - 1)
-! CALL BlankLines(nol=2)
-! CALL boundaryMesh%DisplayMeshInfo(msg="boundaryMesh: ")
-! CALL cellMesh%Display(msg="cellMesh: ")
-
-! Let us initiate sol
-! CALL BlankLines()
-! CALL Display(fedof%IsInitiated(), "fedof IsInitiated before: ")
-! CALL Display(geofedof%IsInitiated(), "geofedof IsInitiated before: ")
-! CALL Display(sol%IsInitiated(), "sol IsInitiated before: ")
-! CALL BlankLines()
 
 CALL sol%ImportFromToml(fedof=fedof, geofedof=geofedof, dom=dom, &
                         filename=tomlFileName, tomlName="sol")
 
-! let us display
-! CALL BlankLines()
-! CALL sol%Display("sol: ")
+CALL bodySource%ImportFromToml(filename=tomlFileName, &
+                               tomlName="bodySource")
 
-! CALL BlankLines()
-! CALL Display(fedof%IsInitiated(), "fedof IsInitiated after: ")
-! CALL Display(geofedof%IsInitiated(), "geofedof IsInitiated after: ")
-! CALL Display(sol%IsInitiated(), "sol IsInitiated after: ")
-! CALL BlankLines()
-
-! Let us initiate rhs by copying from sol
 CALL rhs%Initiate(sol)
 CALL rhs%SetName("rhs")
+CALL rhs%SetByFunction(func=bodySource)
 
-! Let us initiate u0 by copying from sol
 CALL u0%Initiate(sol)
 CALL u0%SetName("u0")
 
-! Let us initiate tanmat by copyin from sol
 CALL tanmat%Initiate(sol)
 CALL tanmat%SetName("tanmat")
-! CALL tanmat%Display("tanmat: ")
-
-! Some important functions
-CALL Display(sol%SIZE(), "size of sol: ")
 
 ! Create diffusion matrix
 maxGeoCon = geofedof%GetMaxTotalConnectivity()
@@ -160,73 +93,94 @@ CALL Reallocate(xij, 3, maxGeoCon)
 CALL Reallocate(elemDiffMat, maxFeCon, maxFeCon)
 CALL Reallocate(fecon, maxFeCon)
 
-DO iel = 1, cellMesh%GetTotalElements()
-  CALL Display("iel  = "//ToString(iel))
-  CALL Display(cellMesh%GetGlobalElemNumber(iel), "globalElemNumber:")
-
+elem_loop: DO iel = 1, cellMesh%GetTotalElements()
   isok = cellMesh%IsElementActive(globalElement=iel, islocal=math%yes)
-  CALL Display(isok, "isActive: ")
+  IF (.NOT. isok) CYCLE elem_loop
 
-  ! Set the finite element of local element iel for sol
   CALL fedof%SetFE(globalElement=iel, islocal=math%yes)
   feptr => fedof%GetFEPointer(globalElement=iel, islocal=math%yes)
-  ! CALL feptr%Display("feptr for iel = "//ToString(iel), 10)
 
-  ! Set the finite element of local element iel for geometry
   CALL geofedof%SetFE(globalElement=iel, islocal=math%yes)
   geofeptr => geofedof%GetFEPointer(globalElement=iel, islocal=math%yes)
-  ! CALL geofeptr%Display("geofeptr for iel = "//ToString(iel), 10)
 
-  ! Let us start from here on Day 03
-  ! Let us get nodal coordinates of element
   CALL cellMesh%GetNodeCoord(nodeCoord=xij, globalElement=iel, &
                              islocal=math%yes, &
                              nrow=xij_nrow, ncol=xij_ncol)
 
-  ! Here we calculate shape function data
   CALL feptr%GetGlobalElemShapeData2(geofeptr=geofeptr, elemsd=elemsd, &
                                      geoelemsd=geoelemsd, &
                                      xij=xij, quad=quad)
 
-  ! elemsd%N(I, ips): Ith node shape function at ips integration point.
-  ! CALL Display(elemsd%N(1:elemsd%nns, 1:elemsd%nips), "N: ")
-  ! CALL BlankLines()
-  ! CALL Display(elemsd%dNdXi(1:elemsd%nns, 1:elemsd%nsd, &
-  !                           1:elemsd%nips), "dNdXi: ")
-  ! CALL BlankLines()
-  ! CALL Display(elemsd%dNdXt(1:elemsd%nns, 1:elemsd%nsd, &
-  !                           1:elemsd%nips), "dNdXt: ")
-  ! CALL BlankLines()
-  ! CALL Display(elemsd%jacobian(1:elemsd%nsd, 1:elemsd%nsd, &
-  !                              1:elemsd%nips), "jacobian: ")
-  ! CALL BlankLines()
-  ! STOP
-
   CALL DiffusionMatrix_(test=elemsd, trial=elemsd, ans=elemDiffMat, &
                         nrow=elemDiffMat_nrow, ncol=elemDiffMat_ncol)
-
-  ! CALL BlankLines(10)
-  ! CALL Display(elemDiffMat(1:elemDiffMat_nrow, &
-  !                          1:elemDiffMat_ncol), "elemDiffMat: ")
-  ! CALL BlankLines(10)
-
-  ! MODULE SUBROUTINE obj_Set1( &
-  !   obj, globalNode, islocal, VALUE, storageFMT, scale, addContribution)
 
   CALL fedof%GetConnectivity_(ans=fecon, tsize=fecon_size, opt="A", &
                               globalElement=iel, islocal=math%yes)
 
-  ! CALL BlankLines()
-  ! CALL Display(fecon(1:fecon_size), "fecon: ")
-  ! CALL BlankLines()
   CALL tanmat%Set(globalNode=fecon, islocal=math%yes, &
                   VALUE=elemDiffMat(1:elemDiffMat_nrow, 1:elemDiffMat_ncol), &
                   storageFMT=TypeDOFOpt%storageFormatDOF, &
                   scale=math%one, addContribution=math%yes)
-END DO
+END DO elem_loop
 
-CALL tanmat%Display("tanmat: ")
+totalDBCIndx = sol%GetTotalDirichletBCIndex()
+CALL Reallocate(dbcIndx, totalDBCIndx)
+CALL sol%GetDirichletBCIndex_(ans=dbcIndx, tsize=totalDBCIndx)
+CALL sol%ApplyDirichletBC()
 
+CALL tanmat%ApplyDirichletBC(dbcPtrs=dbcIndx)
+CALL tanmat%ApplyDirichletBCtoRHS(x=sol, y=rhs, &
+                                  scale=math%minus_one, &
+                                  addContribution=math%yes)
+CALL rhs%ApplyDirichletBC(dbc=sol%dbc)
+
+CALL linSolver%ImportFromToml(filename=tomlFileName, tomlName="linSolver")
+CALL linSolver%Set(tanmat)
+CALL linSolver%Solve(rhs=rhs, sol=sol)
+
+nPoints = fedof%GetSumElemTotalDOF()
+nCells = fedof%GetTotalActiveCells()
+
+CALL Reallocate(points, 3, nPoints)
+CALL Reallocate(connectivity, nPoints)
+CALL Reallocate(offsets, nCells + 1)
+CALL Reallocate(types, nCells)
+CALL Reallocate(refElemCoord, 3, maxFeCon)
+CALL Reallocate(xij, 4, maxFeCon)
+CALL Reallocate(elemCoord, 3, maxGeoCon)
+CALL Reallocate(vtkindx, maxFeCon)
+
+CALL sol%GetVtkUnstructuredGridData( &
+  points=points, connectivity=connectivity, offsets=offsets, &
+  types=types, refElemCoord=refElemCoord, xij=xij, &
+  elemCoord=elemCoord, vtkindx=vtkindx, points_nrow=points_nrow, &
+  points_ncol=points_ncol, con_tsize=con_tsize, &
+  offsets_tsize=offsets_tsize, types_tsize=types_tsize)
+
+filename = "results.vtkhdf"
+
+CALL vtk%InitiateVTKHDF5(filename=filename%Chars(), &
+                         mode=TypeFileOpt%new, &
+                         vtkType="UnstructuredGrid", &
+                         isTransient=math%no)
+
+CALL vtk%WriteUnstructuredGrid( &
+  points=points(1:points_nrow, 1:points_ncol), &
+  connectivity=connectivity(1:con_tsize), &
+  offsets=offsets(1:offsets_tsize), types=types(1:types_tsize))
+
+CALL Reallocate(vtkValue, nPoints)
+CALL Reallocate(nodalValue, maxFeCon)
+CALL sol%GetVtkUnstructuredValue(VALUE=vtkValue, tsize=vtkValue_tsize, &
+                                 refElemCoord=refElemCoord, xij=xij, &
+                                 nodalValue=nodalValue, fecon=fecon)
+CALL vtk%WritePointData(NAME=u0%GetName(), VALUE=vtkValue(1:vtkValue_tsize))
+
+DEALLOCATE (points, connectivity, offsets, types, refElemCoord, xij, &
+            elemCoord, vtkindx)
+filename = ""
+
+CALL vtk%DEALLOCATE()
 CALL dom%DEALLOCATE()
 CALL fedof%DEALLOCATE()
 CALL geofedof%DEALLOCATE()

@@ -5,7 +5,8 @@ the facet data. Select elements of an entity with `MeshSelection_`.
 
 **Classes.** `FEDomain_`, `FEMesh_`, `AbstractMesh_`, `MeshSelection_`
 (`MeshSelection_Class`). See
-[Mesh numbering and element data](../theory/mesh-numbering-and-data.md).
+[Mesh numbering and
+element data](../../theory/fedomain/mesh-numbering-and-data.md).
 
 ## Steps
 

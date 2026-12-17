@@ -5,7 +5,8 @@ over the elements of a mesh. Convert between global and local numbers.
 
 **Classes.** `FEDomain_` (`FEDomain_Class`), `FEMesh_` (`FEMesh_Class`),
 `AbstractMesh_` (`AbstractMesh_Class`), `ElemData_` (`ElemData_Class`).
-See [Mesh numbering and element data](../theory/mesh-numbering-and-data.md).
+See [Mesh numbering and
+element data](../../theory/fedomain/mesh-numbering-and-data.md).
 
 ## Steps
 

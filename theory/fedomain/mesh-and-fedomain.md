@@ -59,7 +59,7 @@
 
 - `FEDOF_` stores a pointer to the domain (`dom`). It numbers degrees
   of freedom on the meshes of the domain.
-  See [DOF numbering](fedof-dof-numbering.md).
+  See [DOF numbering](../fedof/fedof-dof-numbering.md).
 - Node fields (`ScalarField_`, `VectorField_`, ...) use `FEDOF_`
   objects. They reach the domain through them.
 - `MeshSelection_` picks elements by mesh id, element number, node
@@ -80,6 +80,9 @@
 ## Related entries
 
 - [Mesh numbering and element data](mesh-numbering-and-data.md)
-- [Read a mesh and query it](../recipes/fedomain-read-and-query.md)
-- [Elements and numbers](../recipes/fedomain-elements-connectivity.md)
-- [Boundary and facets](../recipes/fedomain-boundary-facets.md)
+- [Read a mesh and
+  query it](../../recipes/fedomain/fedomain-read-and-query.md)
+- [Elements and
+  numbers](../../recipes/fedomain/fedomain-elements-connectivity.md)
+- [Boundary and
+  facets](../../recipes/fedomain/fedomain-boundary-facets.md)

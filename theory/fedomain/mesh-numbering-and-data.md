@@ -97,5 +97,7 @@ the data kept per node, element and facet. Say when each exists.
 ## Related entries
 
 - [Mesh and FEDomain: the concepts](mesh-and-fedomain.md)
-- [Elements and numbers](../recipes/fedomain-elements-connectivity.md)
-- [Boundary and facets](../recipes/fedomain-boundary-facets.md)
+- [Elements and
+  numbers](../../recipes/fedomain/fedomain-elements-connectivity.md)
+- [Boundary and
+  facets](../../recipes/fedomain/fedomain-boundary-facets.md)

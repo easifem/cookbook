@@ -12,7 +12,7 @@ mesh yourself.
 
 1. Initiate the `FEDOF_` as usual. With a uniform order every cell gets
    that order; with an order array the cells can differ (see
-   `recipes/fedof-variable-order-h1.md`).
+   `recipes/fedof/fedof-variable-order-h1.md`).
 2. Pick the query. Each call takes `globalElement` and an optional
    `islocal`; the output array is written from its first entry.
 
